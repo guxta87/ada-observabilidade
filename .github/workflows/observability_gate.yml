@@ -23,10 +23,9 @@ jobs:
           chmod +x /usr/local/bin/opa
           opa version
 
-      # TODO (Trilha 3): descomente este step abaixo após concluir a Trilha 2 e commitar dist/ + docs/TEMPLATE_RELATORIO
-      # - name: Validar politica Rego v1 e entrega completa (Trilha 3)
-      #   run: |
-      #     DENY_COUNT=$(echo '{"sbom": {"present": false}}' | opa eval --format raw --data politicas/sbom_policy.rego --stdin-input 'count(data.cicd.supplychain.deny)')
-      #     echo "Politica Rego retornou $DENY_COUNT bloqueio(s) para artefato sem SBOM."
-      #     test "$DENY_COUNT" -ge 1
-      #     python selfcheck.py --trilha 3
+      - name: Validar politica Rego v1 e entrega completa (Trilha 3)
+        run: |
+          DENY_COUNT=$(echo '{"sbom": {"present": false}}' | opa eval --format raw --data politicas/sbom_policy.rego --stdin-input 'count(data.cicd.supplychain.deny)')
+          echo "Politica Rego retornou $DENY_COUNT bloqueio(s) para artefato sem SBOM."
+          test "$DENY_COUNT" -ge 1
+          python selfcheck.py --trilha 3
