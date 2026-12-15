@@ -4,7 +4,7 @@
 
 - **Nome completo:** Gustavo Duarte Lepesteur da Costa
 - **Trilha escolhida (marque com `x`):** `[ ]` Trilha 1 (Offline)  |  `[ ]` Trilha 2 (Docker Local)  |  `[x]` Trilha 3 (Docker + CI)
-- **Link da execução verde no GitHub Actions** *(preencher apenas na Trilha 3; nas Trilhas 1 e 2, mantenha `N/A`)*: Aguardando a primeira execução do GitHub Actions.
+- **Link da execução verde no GitHub Actions** *(preencher apenas na Trilha 3; nas Trilhas 1 e 2, mantenha `N/A`)*: [Execução 49452489721 aprovada](https://github.com/guxta87/ada-observabilidade/actions/runs/49452489721)
 
 ---
 
