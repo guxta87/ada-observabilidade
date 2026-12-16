@@ -11,16 +11,16 @@
 ## 1. Rodada 1 — O Vazamento Silencioso (Logs & Privacidade)
 
 1. **O que você observou no Loki ao executar o Ataque 1 antes da correção?**
-   No Loki, consultei os registros do pagamento de teste pelo trace_id `0b9b6c1f64a0d75a449753d58d54aa7e`. No canal `app`, o CPF e o token fictícios estavam legíveis no corpo JSON. O registro de auditoria usava o mesmo identificador.
+   Logo no primeiro teste, dava para ler o CPF e o `api_token` no log do canal `app`. Os dados eram fictícios, mas apareciam por inteiro. Pelo `trace_id` `0b9b6c1f64a0d75a449753d58d54aa7e`, também dava para encontrar o mesmo pagamento no canal de auditoria.
 
 2. **Qual alteração foi aplicada em `observability/otel-collector-config.yaml`?**
-   Conectei o processador `transform/scrub_pii` entre `memory_limiter` e `batch` no pipeline de logs. As regras já existiam, mas os registros não passavam por elas. Agora o Collector mascara o corpo e os atributos operacionais antes de exportá-los ao Loki.
+   O `transform/scrub_pii` já estava no arquivo. O que faltava era incluir esse processador no caminho que os logs percorrem até chegar ao Loki. Ele ficou entre o `memory_limiter` e o `batch` no pipeline de logs.
 
 3. **Após a correção, o `trace_id` e o canal de auditoria (`channel="audit"`) permaneceram preservados?**
-   Sim. No novo pagamento, o Loki retornou `cpf` e `api_token` como `***`. Tanto o registro operacional quanto o de auditoria conservaram o identificador `e887cb8878d90fd1b0ddc0fad6f594cb`. O canal `audit` registrou a ação `payment_request_dispatched` com resultado `recorded`. A mudança vale para novos eventos.
+   Sim. No segundo pagamento, o CPF e o token apareceram como `***` no canal `app`. Os dois canais continuaram com o mesmo `trace_id` para esse pagamento (`e887cb8878d90fd1b0ddc0fad6f594cb`). No canal `audit`, a ação `payment_request_dispatched` ficou registrada com o resultado `recorded`.
 
 4. **Qual risco regulatório (LGPD / PCI-DSS Req. 10) essa correção evitou?**
-   Quem consulta logs para investigar uma falha poderia copiar dados pessoais ou reutilizar uma credencial exposta. Mascarar esses campos reduz a exposição e manter a correlação permite reconstruir o evento para auditoria. Isso apoia os controles de privacidade e rastreabilidade estudados no projeto.
+   Antes, bastava abrir o log para investigar um erro e já dava para ver o CPF de alguém e até copiar o token da API. Com a correção, dá para acompanhar o pagamento pelo `trace_id` sem expor esses dados. Isso ajuda a proteger os dados pessoais e mantém o histórico necessário para a auditoria.
 
 ---
 
@@ -32,20 +32,20 @@
    ```
 
 2. **`trace_id` infrator localizado na execução do Ataque 2:**
-   `77e3f46aab9c6183c0eba04376749781`. O Tempo encontrou o deploy sem a etapa irmã `security.sast_scan`. A execução normal `2561b970d2365f3bd97d3a3b5e90f797` continha essa etapa e ficou fora do resultado.
+   `77e3f46aab9c6183c0eba04376749781`. Esse foi o deploy que pulou o SAST. A consulta no Tempo deixou de fora a execução normal (`2561b970d2365f3bd97d3a3b5e90f797`), porque nela a etapa `security.sast_scan` foi executada.
 
 3. **Quais valores foram corrigidos em `observability/alert-rules.yml` e por que alertas de compliance usam `for: 0m`?**
-   O limiar passou de `> 50` para `> 0` e a espera de `60m` para `0m`. Um único deploy sem SAST já exige investigação. O alerta passou de `inactive` para `firing` após a coleta e a avaliação da regra. A janela de cinco minutos mede o aumento do contador. Um deploy normal posterior não apaga o desvio dessa janela.
+   A regra passou de `> 50` para `> 0` e de `for: 60m` para `for: 0m`. Um único deploy sem SAST já é motivo para investigar. Por isso, assim que o Prometheus detecta o desvio, o alerta pode disparar sem esperar mais uma hora. No teste, ele passou de `inactive` para `firing`. Mesmo que o próximo deploy saia certo, o anterior ainda conta na janela de cinco minutos.
 
 ---
 
 ## 3. Rodada 3 — O Artefato Sem Etiqueta de Origem (Supply Chain & SBOM)
 
 1. **Qual alteração foi aplicada em `politicas/sbom_policy.rego` e qual mensagem apareceu ao repetir o Ataque 3?**
-   Com `require_sbom := false`, o pacote sem inventário chegou ao deploy (`7a7f5c23404e58ce197aafd1cf430e3d`). Ativei `require_sbom := true`. Na repetição (`ee8e832160ca60a0ebd49acdd9a59feb`), o OPA retornou “BLOQUEIO DE COMPLIANCE: Artefato rejeitado por ausência de SBOM válido.” e a aplicação registrou `blocked: true` sem executar `deploy.production`.
+   No primeiro teste (`7a7f5c23404e58ce197aafd1cf430e3d`), o pacote passou mesmo sem SBOM. A única mudança na política foi trocar `require_sbom := false` por `require_sbom := true`. Ao repetir o teste (`ee8e832160ca60a0ebd49acdd9a59feb`), apareceu a mensagem “BLOQUEIO DE COMPLIANCE: Artefato rejeitado por ausência de SBOM válido.” A resposta veio com `blocked: true` e a esteira parou antes de `deploy.production`.
 
 2. **Por que exigir um SBOM ("tabela nutricional" do software) antes do deploy reduz riscos na cadeia de suprimentos?**
-   O SBOM identifica os componentes e suas versões. Se surgir uma vulnerabilidade em uma biblioteca, o inventário ajuda a localizar as entregas afetadas. A regra deste laboratório verifica a presença declarada do SBOM. A completude e a autenticidade do documento exigem verificações adicionais.
+   O SBOM é uma lista das bibliotecas e de outros componentes usados no pacote, com as versões de cada um. Se amanhã descobrirem uma falha em uma versão de uma biblioteca, dá para consultar essa lista e descobrir quais pacotes precisam de revisão. Neste laboratório, o OPA só verifica se a esteira informou que o SBOM existe. Conferir se a lista está completa seria outro passo.
 
 ---
 
